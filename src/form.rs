@@ -112,26 +112,35 @@ fn table(title: &str, id: &str, columns: &[&str], rows: Vec<Row>, extra: Vec<Ite
 }
 
 pub fn build(s: &Settings, players: &[Player], controllers: &[Controller]) -> Form {
+    // Settings on the left at their natural width, the two tables stacked on the right.
     Form {
-        items: vec![
-            connection(s),
-            table(
-                "Player to follow",
-                PLAYERS,
-                &["Follow", "Player", "State", "Now playing"],
-                player_rows(s, players),
-                Vec::new(),
-            ),
-            table(
-                "OpenRGB devices to paint",
-                TARGETS,
-                &["Paint", "Device", "Type", "LEDs"],
-                target_rows(s, controllers),
-                vec![Item::Button {
-                    id: "refresh".into(),
-                    label: "Refresh device list".into(),
-                }],
-            ),
-        ],
+        items: vec![Item::Columns {
+            stretch: true,
+            items: vec![
+                connection(s),
+                Item::Stack {
+                    stretch: true,
+                    items: vec![
+                        table(
+                            "Player to follow",
+                            PLAYERS,
+                            &["Follow", "Player", "State", "Now playing"],
+                            player_rows(s, players),
+                            Vec::new(),
+                        ),
+                        table(
+                            "OpenRGB devices to paint",
+                            TARGETS,
+                            &["Paint", "Device", "Type", "LEDs"],
+                            target_rows(s, controllers),
+                            vec![Item::Button {
+                                id: "refresh".into(),
+                                label: "Refresh device list".into(),
+                            }],
+                        ),
+                    ],
+                },
+            ],
+        }],
     }
 }
