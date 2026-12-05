@@ -1,28 +1,30 @@
 [package]
-# Rename: crate name, [lib] name (= the plugin file name) and the ids in build.rs / src/lib.rs.
-name = "openrgb-my-plugin"
-description = "An OpenRGB plugin written in Rust"
+name = "openrgb-mass-plugin-rs"
+description = "OpenRGB plugin (Rust): paints your devices with the album-art palette of what Music Assistant is playing"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
 license = "GPL-2.0-or-later"
+repository = "https://github.com/Bluscream/openrgb-mass-plugin-rs"
 publish = false
 
 [lib]
-name = "openrgb_my_plugin"
+name = "openrgb_mass"
 crate-type = ["cdylib"]
-# A plugin only runs inside OpenRGB; a test binary would need the Qt DLLs. Put testable logic in
-# plain modules and test them with `cargo test --lib` after removing these two lines, or in a
-# separate crate.
-test = false
+# Unit tests link the Qt shim: run them with Qt's bin directory on PATH (see README).
 doctest = false
 
 [dependencies]
-openrgb-plugin = { git = "https://github.com/Bluscream/openrgb-plugin-rs" }
+# Host::controllers / paint_controller (C ABI 2) live on the SDK's `controllers` branch until merged.
+openrgb-plugin = { git = "https://github.com/Bluscream/openrgb-plugin-rs", branch = "controllers" }
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt", "time", "sync", "macros", "net"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 
 [build-dependencies]
-openrgb-plugin-build = { git = "https://github.com/Bluscream/openrgb-plugin-rs" }
+openrgb-plugin-build = { git = "https://github.com/Bluscream/openrgb-plugin-rs", branch = "controllers" }
 
 [lints.clippy]
 pedantic = { level = "warn", priority = -1 }

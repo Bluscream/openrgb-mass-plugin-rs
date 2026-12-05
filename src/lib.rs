@@ -1,127 +1,305 @@
-//! My OpenRGB plugin: one virtual LED strip and a small settings tab.
+//! Music Assistant plugin for OpenRGB: follows a Music Assistant player and paints the chosen
+//! OpenRGB devices with the palette Music Assistant computes from the current cover art.
+//! A virtual "Now Playing" device shows the six palette colours in OpenRGB.
 
-use openrgb_plugin::ui::{Event, Form, Item, Update};
+mod form;
+mod mass;
+mod palette;
+mod settings;
+
+use mass::{ClientEvent, Player};
+use openrgb_plugin::ui::{Event, Form, Update};
 use openrgb_plugin::{
     Color, Device, DeviceHandler, DeviceSpec, DeviceType, Host, LogLevel, Plugin, PluginInfo,
     ZoneSpec, export_plugin,
 };
-use serde::{Deserialize, Serialize};
-use std::sync::{Arc, Mutex, PoisonError};
+use palette::Palette;
+use settings::Settings;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread::JoinHandle;
+use tokio::sync::watch;
 
-/// Stored in OpenRGB.json under the settings key from `PluginInfo`.
-#[derive(Default, Serialize, Deserialize)]
-struct Settings {
-    greeting: String,
+/// The "Now Playing" device only displays the palette; colour changes made to it are ignored.
+struct Ignore;
+impl DeviceHandler for Ignore {
+    fn on_colors(&self, _: &[Color]) {}
 }
 
-/// Hears about colour changes made in OpenRGB (any thread, often).
-struct Strip {
-    host: Host,
+#[derive(Default)]
+struct State {
+    host: Option<Host>,
+    settings: Settings,
+    players: Vec<Player>,
+    now_playing: Option<Device>,
+    /// What was painted last, to skip identical repaints on every player update.
+    painted: Option<String>,
 }
 
-impl DeviceHandler for Strip {
-    fn on_colors(&self, colors: &[Color]) {
-        let first = colors.first().copied().unwrap_or_default();
-        self.host.log(
-            LogLevel::Debug,
-            format!("[My Plugin] LED 1 is now {first:?}"),
-        );
+#[derive(Default)]
+struct Shared {
+    state: Mutex<State>,
+}
+
+struct Client {
+    stop: watch::Sender<bool>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Drop for Client {
+    fn drop(&mut self) {
+        let _ = self.stop.send(true);
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+
+impl State {
+    fn ui(&self, update: &Update) {
+        if let Some(host) = &self.host {
+            host.update_ui(update);
+        }
+    }
+
+    fn active(&self) -> Option<&Player> {
+        if self.settings.player.is_empty() {
+            self.players.iter().find(|p| p.playing)
+        } else {
+            self.players.iter().find(|p| p.id == self.settings.player)
+        }
+    }
+
+    fn refresh_players(&self) {
+        let rows = form::player_rows(&self.settings, &self.players);
+        self.ui(&Update::rows(form::PLAYERS, rows));
+    }
+
+    fn refresh_targets(&self) {
+        if let Some(host) = &self.host {
+            let rows = form::target_rows(&self.settings, &host.controllers());
+            host.update_ui(&Update::rows(form::TARGETS, rows));
+        }
+    }
+
+    /// Paints the targets and the "Now Playing" device if anything relevant changed.
+    fn apply(&mut self, force: bool) {
+        let Some(host) = self.host.clone() else {
+            return;
+        };
+        let Some(player) = self.active().cloned() else {
+            self.ui(&Update::text(form::NOW, "Nothing playing"));
+            return;
+        };
+        self.ui(&Update::text(
+            form::NOW,
+            format!("{}: {} - {}", player.name, player.artist, player.title),
+        ));
+        let Some(palette) = player.palette else {
+            return;
+        };
+
+        let key = format!("{}|{:?}|{:?}", player.id, palette, self.settings);
+        if !force && self.painted.as_deref() == Some(key.as_str()) {
+            return;
+        }
+        self.painted = Some(key);
+        paint(&host, &self.settings, &palette, self.now_playing.as_ref());
+    }
+}
+
+fn paint(host: &Host, settings: &Settings, palette: &Palette, now_playing: Option<&Device>) {
+    if let Some(device) = now_playing {
+        let roles: Vec<Color> = palette.roles().iter().map(|(_, c)| *c).collect();
+        device.set_colors(&roles);
+    }
+    for c in host.controllers() {
+        if !c.own && settings.targets.contains(&c.stable_key()) {
+            let leds = usize::try_from(c.leds).unwrap_or(0);
+            host.paint_controller(
+                c.id,
+                &palette.render(settings.fill(), leds, settings.brightness),
+            );
+        }
+    }
+}
+
+impl Shared {
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn on_event(&self, event: ClientEvent) {
+        let mut s = self.state();
+        match event {
+            ClientEvent::Status(text) => {
+                if let Some(host) = &s.host {
+                    host.log(LogLevel::Info, format!("[Music Assistant] {text}"));
+                }
+                s.ui(&Update::text(form::STATUS, text));
+            }
+            ClientEvent::Players(players) => {
+                s.players = players;
+                s.refresh_players();
+                s.apply(false);
+            }
+            ClientEvent::Player(p) => {
+                let changed = match s.players.iter_mut().find(|x| x.id == p.id) {
+                    Some(old) if *old == p => false,
+                    Some(old) => {
+                        *old = p;
+                        true
+                    }
+                    None => {
+                        s.players.push(p);
+                        true
+                    }
+                };
+                if changed {
+                    s.refresh_players();
+                    s.apply(false);
+                }
+            }
+        }
     }
 }
 
 #[derive(Default)]
-struct MyPlugin {
-    state: Mutex<Option<(Host, Device)>>,
+struct MassPlugin {
+    shared: Arc<Shared>,
+    client: Mutex<Option<Client>>,
 }
 
-impl MyPlugin {
-    fn with_state(&self, f: impl FnOnce(&Host, &Device)) {
-        if let Some((host, device)) = self
-            .state
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .as_ref()
-        {
-            f(host, device);
+impl MassPlugin {
+    fn restart_client(&self) {
+        let mut client = self.client.lock().unwrap_or_else(PoisonError::into_inner);
+        *client = None; // stops and joins the old one
+        let conn = self.shared.state().settings.connection();
+        if conn.token.is_empty() {
+            self.shared.state().ui(&Update::text(
+                form::STATUS,
+                "Enter URL and token, then Save & connect",
+            ));
+            return;
         }
+        let (stop, stop_rx) = watch::channel(false);
+        let shared = Arc::clone(&self.shared);
+        let thread = std::thread::Builder::new()
+            .name("music-assistant".into())
+            .spawn(move || {
+                let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                else {
+                    shared.on_event(ClientEvent::Status(
+                        "Could not start the network runtime".into(),
+                    ));
+                    return;
+                };
+                rt.block_on(mass::run(conn, stop_rx, |e| shared.on_event(e)));
+            })
+            .ok();
+        *client = Some(Client { stop, thread });
     }
 }
 
-impl Plugin for MyPlugin {
+fn now_playing_spec() -> DeviceSpec {
+    DeviceSpec {
+        name: "Music Assistant Now Playing".into(),
+        vendor: "Music Assistant".into(),
+        description: "Album-art palette of the followed player (display only)".into(),
+        version: env!("CARGO_PKG_VERSION").into(),
+        serial: "mass-now-playing".into(),
+        location: "openrgb-mass-plugin-rs".into(),
+        device_type: DeviceType::Virtual,
+        zones: vec![ZoneSpec {
+            led_names: [
+                "Primary",
+                "Accent",
+                "Background dark",
+                "Background light",
+                "On dark",
+                "On light",
+            ]
+            .map(String::from)
+            .to_vec(),
+            ..ZoneSpec::linear("Palette", 6)
+        }],
+    }
+}
+
+impl Plugin for MassPlugin {
     fn info(&self) -> PluginInfo {
         PluginInfo {
-            description: "An OpenRGB plugin written in Rust".into(),
+            description: "Paints devices with the album-art palette of what Music Assistant plays"
+                .into(),
             version: env!("CARGO_PKG_VERSION").into(),
-            ..PluginInfo::new("MyPlugin", "My Plugin")
+            url: "https://github.com/Bluscream/openrgb-mass-plugin-rs".into(),
+            ..PluginInfo::new("MusicAssistantPlugin", "Music Assistant")
         }
     }
 
     fn load(&self, host: Host) {
-        let spec = DeviceSpec {
-            name: "My Strip".into(),
-            vendor: "My Plugin".into(),
-            serial: "my-plugin-strip".into(), // keep stable: profiles find devices by it
-            device_type: DeviceType::Ledstrip,
-            zones: vec![ZoneSpec::linear("Strip", 8)],
-            ..DeviceSpec::default()
-        };
-        match host.create_device(&spec, Arc::new(Strip { host: host.clone() })) {
-            Ok(device) => {
-                *self.state.lock().unwrap_or_else(PoisonError::into_inner) = Some((host, device));
+        let settings = host.settings::<Settings>().unwrap_or_else(|e| {
+            host.log(
+                LogLevel::Warning,
+                format!("[Music Assistant] settings reset: {e}"),
+            );
+            Settings::default()
+        });
+        let device = host.create_device(&now_playing_spec(), Arc::new(Ignore));
+        {
+            let mut s = self.shared.state();
+            match device {
+                Ok(d) => s.now_playing = Some(d),
+                Err(e) => host.log(LogLevel::Error, format!("[Music Assistant] {e}")),
             }
-            Err(e) => host.log(LogLevel::Error, format!("[My Plugin] {e}")),
+            s.settings = settings;
+            s.host = Some(host);
         }
+        self.restart_client();
     }
 
     fn unload(&self) {
-        // Dropping the device removes it from OpenRGB.
-        self.state
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take();
+        *self.client.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        let mut s = self.shared.state();
+        s.now_playing = None;
+        s.host = None;
     }
 
     fn ui(&self) -> Option<Form> {
-        let mut greeting = String::new();
-        self.with_state(|host, _| {
-            greeting = host.settings::<Settings>().unwrap_or_default().greeting;
-        });
-        Some(Form {
-            items: vec![
-                Item::Text {
-                    id: "greeting".into(),
-                    label: "Greeting".into(),
-                    value: greeting,
-                    placeholder: "Hello".into(),
-                    tooltip: String::new(),
-                },
-                Item::Button {
-                    id: "save".into(),
-                    label: "Save".into(),
-                },
-                Item::Label {
-                    id: "status".into(),
-                    text: String::new(),
-                },
-            ],
-        })
+        let s = self.shared.state();
+        let controllers = s.host.as_ref().map(Host::controllers).unwrap_or_default();
+        Some(form::build(&s.settings, &s.players, &controllers))
     }
 
     fn on_ui_event(&self, event: Event) {
-        if event.id != "save" {
-            return;
-        }
-        let settings = Settings {
-            greeting: event.text("greeting").unwrap_or_default().to_owned(),
+        let reconnect = {
+            let mut s = self.shared.state();
+            s.settings.apply_inputs(&event);
+            if let (Some(key), Some(checked)) = (event.key.as_deref(), event.checked) {
+                s.settings.apply_toggle(&event.id, key, checked);
+            }
+            if let Some(host) = &s.host
+                && let Err(e) = host.save_settings(&s.settings)
+            {
+                host.log(
+                    LogLevel::Warning,
+                    format!("[Music Assistant] saving settings: {e}"),
+                );
+            }
+            match event.id.as_str() {
+                "refresh" => s.refresh_targets(),
+                form::PLAYERS => s.refresh_players(),
+                _ => {}
+            }
+            s.apply(true);
+            // "Save & connect" always reconnects, also to retry after a failure.
+            event.id == "save"
         };
-        self.with_state(|host, _| {
-            let status = match host.save_settings(&settings) {
-                Ok(()) => format!("Saved: {}", settings.greeting),
-                Err(e) => format!("Not saved: {e}"),
-            };
-            host.update_ui(&Update::text("status", status));
-        });
+        if reconnect {
+            self.restart_client();
+        }
     }
 }
 
-export_plugin!(MyPlugin::default());
+export_plugin!(MassPlugin::default());

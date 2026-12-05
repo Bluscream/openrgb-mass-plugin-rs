@@ -1,30 +1,52 @@
-# OpenRGB Rust plugin template
+# OpenRGB Music Assistant plugin (Rust)
 
-Starting point for an [OpenRGB](https://openrgb.org) plugin written in safe Rust with
-[openrgb-plugin-rs](https://github.com/Bluscream/openrgb-plugin-rs). Click **Use this template** on
-GitHub (name the new repository with an `-rs` suffix, e.g. `openrgb-my-plugin-rs`, so Rust
-plugins are told apart from C++ ones), then rename:
+An [OpenRGB](https://openrgb.org) plugin that follows a [Music Assistant](https://music-assistant.io)
+player and paints the OpenRGB devices you choose with the colours of the current album art.
 
-1. `Cargo.toml`: package `name` and `[lib] name` (the plugin file is named after the latter),
-2. `build.rs`: the plugin id (unique among OpenRGB plugins) and display name,
-3. `src/lib.rs`: `PluginInfo::new(<settings key>, <name>)` and the device names.
+Music Assistant already computes a palette for every cover (`current_media.palette`: primary,
+accent, dark/light background, text colours). The plugin uses it directly, so it needs no image
+processing of its own, and updates within a moment of a track change.
 
-The template plugin adds a virtual 8-LED strip, logs colour changes made in OpenRGB, and has a tab
-with a text field that is saved in OpenRGB's settings.
+Written in Rust with [openrgb-plugin-rs](https://github.com/Bluscream/openrgb-plugin-rs), created
+from [openrgb-plugin-template-rs](https://github.com/Bluscream/openrgb-plugin-template-rs).
+
+## Features
+
+- Connects to Music Assistant's WebSocket API with a long-lived token; live `player_updated`
+  events plus a 30 s refresh; reconnects with back-off (1-30 s); stops retrying on a rejected token.
+- **Player to follow**: tick one in the table, or none to follow the first player that is playing.
+- **Devices to paint**: every OpenRGB device (hardware and other plugins') with a checkbox. Ticked
+  devices are switched to their direct mode and painted with a gradient primary -> light background
+  -> accent across their LEDs, or the primary colour only; brightness 0-100 %.
+- A virtual **"Music Assistant Now Playing"** device shows the six palette colours, one LED each.
+- Settings in OpenRGB's `OpenRGB.json` under `MusicAssistantPlugin` (the token in plain text, like
+  other plugin settings; use a dedicated token).
+
+## Install
+
+Download the zip from the [releases](https://github.com/Bluscream/openrgb-mass-plugin-rs/releases),
+put `openrgb_mass.dll` into `%APPDATA%\OpenRGB\plugins`, restart OpenRGB, open the **Music
+Assistant** tab, enter the server URL (e.g. `http://homeassistant.local:8095`) and a long-lived token
+(Music Assistant > Settings > Profile), then *Save & connect*. Tick the player and the devices.
+
+Built for OpenRGB 1.1+ on Windows (Qt 6.8.3, MSVC).
 
 ## Build
 
-Needs the MSVC Rust toolchain on Windows (GCC/Clang on Linux) and **Qt 6 matching your OpenRGB**
-(official OpenRGB 1.1 for Windows: Qt 6.8.3, `win64_msvc2022_64`):
+MSVC Rust toolchain on Windows (GCC/Clang on Linux) and Qt 6 matching your OpenRGB:
 
 ```sh
 QMAKE=/path/to/Qt/6.8.3/<kit>/bin/qmake cargo build --release
 ```
 
-Copy `target/release/openrgb_my_plugin.dll` (Linux: `libopenrgb_my_plugin.so`) into
-`%APPDATA%\OpenRGB\plugins` (Linux: `~/.config/OpenRGB/plugins`) and restart OpenRGB.
+Unit tests link the Qt shim: put Qt's `bin` directory on `PATH` (Windows), then `cargo test`.
 
-Check before committing: `cargo fmt --check`, `cargo clippy --all-targets` (pedantic).
+## Notes
+
+- Painting takes devices out of whatever mode or effect they were in; untick a device to stop
+  painting it (its colours stay until something else changes them).
+- Uses SDK features from openrgb-plugin-rs' `controllers` branch (listing and painting existing
+  devices) until that is merged.
 
 ## License
 
