@@ -10,6 +10,8 @@ processing of its own, and updates within a moment of a track change.
 Written in Rust with [openrgb-plugin-rs](https://github.com/Bluscream/openrgb-plugin-rs), created
 from [openrgb-plugin-template-rs](https://github.com/Bluscream/openrgb-plugin-template-rs).
 
+![The Music Assistant tab in OpenRGB](docs/tab.png)
+
 ## Features
 
 - Connects to Music Assistant's WebSocket API with a long-lived token; live `player_updated`
@@ -45,8 +47,16 @@ Unit tests link the Qt shim: put Qt's `bin` directory on `PATH` (Windows), then 
 
 - Painting takes devices out of whatever mode or effect they were in; untick a device to stop
   painting it (its colours stay until something else changes them).
-- Uses SDK features from openrgb-plugin-rs' `controllers` branch (listing and painting existing
-  devices) until that is merged.
+- The device table refreshes after connecting and every 30 s (OpenRGB builds the tab before its
+  device list is complete); *Refresh device list* updates it immediately.
+
+## Tested
+
+Windows, OpenRGB 1.1+ (Qt 6.8.3, MSVC), Music Assistant 2.10.15: connects with a long-lived token,
+lists all players with what they play, follows the first playing player automatically, and a
+target device (a virtual strip from another plugin) showed the player's palette primary colour on
+its first LED. Not tested yet: wss://, reconnect after a server restart, painting real hardware,
+Linux.
 
 ## License
 

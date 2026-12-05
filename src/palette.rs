@@ -128,7 +128,10 @@ mod tests {
     fn primary_fill_and_brightness() {
         let c = palette().render(Fill::Primary, 3, 50);
         assert_eq!(c, vec![Color::new(100, 0, 0); 3]);
-        assert_eq!(palette().render(Fill::Gradient, 0, 100), [] as [openrgb_plugin::Color; 0]);
+        assert_eq!(
+            palette().render(Fill::Gradient, 0, 100),
+            [] as [openrgb_plugin::Color; 0]
+        );
         assert_eq!(
             palette().render(Fill::Gradient, 1, 100),
             vec![Color::new(200, 0, 0)]

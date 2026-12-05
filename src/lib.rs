@@ -140,6 +140,9 @@ impl Shared {
             ClientEvent::Players(players) => {
                 s.players = players;
                 s.refresh_players();
+                // OpenRGB builds the tab before its device list is complete; the initial and the
+                // 30 s player refreshes keep the device table current too.
+                s.refresh_targets();
                 s.apply(false);
             }
             ClientEvent::Player(p) => {
