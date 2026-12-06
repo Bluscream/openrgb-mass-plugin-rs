@@ -25,9 +25,11 @@ $options = @{ PluginsDir = $PluginsDir; Yes = $Yes.IsPresent; NoRestart = $NoRes
     $ProgressPreference = 'SilentlyContinue'
 
     $repo = 'Bluscream/openrgb-mass-plugin-rs'
-    $dllName = 'openrgb_mass.dll'
+    $dllName = 'openrgb_mass_plugin.dll'
+    # Earlier file names of this plugin, removed on install so OpenRGB does not load two copies.
+    $oldNames = @('openrgb_mass.dll', 'libopenrgb_mass.so')
     # Release asset per platform; only these builds are published.
-    $assets = @{ 'windows-x64' = 'openrgb_mass-windows-x64.zip' }
+    $assets = @{ 'windows-x64' = 'openrgb_mass_plugin-windows-x64.zip' }
     $base = "https://github.com/$repo/releases/latest/download"
 
     # Platform.
@@ -169,6 +171,13 @@ $options = @{ PluginsDir = $PluginsDir; Yes = $Yes.IsPresent; NoRestart = $NoRes
                 throw "Could not replace $target while OpenRGB is running (it holds the file). Close OpenRGB and run this again."
             }
             throw
+        }
+        foreach ($oldName in $oldNames) {
+            $oldPath = Join-Path $dir $oldName
+            if (Test-Path -LiteralPath $oldPath) {
+                Remove-Item -LiteralPath $oldPath -Force
+                Write-Output "Removed the old $oldName"
+            }
         }
         Write-Output "Installed $dllName into $dir"
 
