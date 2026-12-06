@@ -10,7 +10,7 @@ processing of its own, and updates within a moment of a track change.
 Written in Rust with [openrgb-plugin-rs](https://github.com/Bluscream/openrgb-plugin-rs), created
 from [openrgb-plugin-template-rs](https://github.com/Bluscream/openrgb-plugin-template-rs).
 
-![The Music Assistant tab in OpenRGB](docs/tab.png)
+![The Music Assistant tab, connected to a mock server with made-up players](docs/screenshots/tab-music-assistant.png)
 
 <details><summary><b>Click to show the screenshots</b></summary>
 
@@ -26,7 +26,7 @@ Regenerate with `pwsh tools/screenshots.ps1` after a release build. It runs a se
 </details>
 
 > [!NOTE]
-> This project was written largely by AI coding agents (Anthropic's Claude) under the maintainer's direction and review. It is tested (see the test sections), but expect rough edges; issues and reports are welcome.
+> This project was written largely by AI coding agents (Anthropic's Claude) under the maintainer's direction and review. It has unit tests and was tested live (see *Tested*), but expect rough edges; issues and reports are welcome.
 
 ## Features
 
