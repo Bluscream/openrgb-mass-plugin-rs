@@ -66,6 +66,19 @@ Assistant** tab, enter the server URL (e.g. `http://homeassistant.local:8095`) a
 
 Built for OpenRGB 1.1+ on Windows (Qt 6.8.3, MSVC).
 
+<details><summary>Screenshots</summary>
+
+<table>
+<tr><th colspan="2">Plugin tab</th></tr>
+<tr><td colspan="2"><img src="docs/screenshots/tab-music-assistant.png" alt="Music Assistant tab (placeholder server, not connected)"><br>Music Assistant tab (placeholder server, not connected)</td></tr>
+<tr><th colspan="2">Settings &gt; Plugins</th></tr>
+<tr><td colspan="2"><img src="docs/screenshots/plugin-list.png" alt="Plugin list entry"><br>The plugin's entry with its icon</td></tr>
+</table>
+
+Regenerate with `pwsh tools/screenshots.ps1` after a release build: it runs a separate OpenRGB with a throwaway configuration and placeholder settings.
+
+</details>
+
 ## Build
 
 MSVC Rust toolchain on Windows (GCC/Clang on Linux) and Qt 6 matching your OpenRGB:
