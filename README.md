@@ -70,12 +70,12 @@ Built for OpenRGB 1.1+ on Windows (Qt 6.8.3, MSVC).
 
 <table>
 <tr><th colspan="2">Plugin tab</th></tr>
-<tr><td colspan="2"><img src="docs/screenshots/tab-music-assistant.png" alt="Music Assistant tab (placeholder server, not connected)"><br>Music Assistant tab (placeholder server, not connected)</td></tr>
-<tr><th colspan="2">Settings &gt; Plugins</th></tr>
-<tr><td colspan="2"><img src="docs/screenshots/plugin-list.png" alt="Plugin list entry"><br>The plugin's entry with its icon</td></tr>
+<tr><td><img src="docs/screenshots/tab-music-assistant.png" alt="Music Assistant tab, connected to a mock server with made-up players" width="400"><br>Music Assistant tab, connected to a mock server with made-up players</td></tr>
+<tr><th colspan="2">OpenRGB</th></tr>
+<tr><td><img src="docs/screenshots/plugin-list.png" alt="The plugin's entry in Settings > Plugins" width="400"><br>The plugin's entry in Settings > Plugins</td></tr>
 </table>
 
-Regenerate with `pwsh tools/screenshots.ps1` after a release build: it runs a separate OpenRGB with a throwaway configuration and placeholder settings.
+Regenerate with `pwsh tools/screenshots.ps1` after a release build. It runs a separate OpenRGB with a throwaway configuration and placeholder data (`tools/screenshots/`), so nothing personal shows up.
 
 </details>
 
