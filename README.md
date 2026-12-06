@@ -66,7 +66,9 @@ Assistant** tab, enter the server URL (e.g. `http://homeassistant.local:8095`) a
 
 Built for OpenRGB 1.1+ on Windows (Qt 6.8.3, MSVC).
 
-<details><summary>Screenshots</summary>
+## Screenshots
+
+<details><summary><b>Click to show the screenshots</b></summary>
 
 <table>
 <tr><th colspan="2">Plugin tab</th></tr>
