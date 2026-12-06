@@ -5,6 +5,7 @@
 mod form;
 mod mass;
 mod palette;
+mod profile;
 mod settings;
 
 use mass::{ClientEvent, Player};
@@ -307,6 +308,43 @@ impl Plugin for MassPlugin {
         if reconnect {
             self.restart_client();
         }
+    }
+
+    fn on_profile_save(&self) -> serde_json::Value {
+        profile::save(&self.shared.state().settings)
+    }
+
+    fn on_profile_load(&self, data: serde_json::Value) {
+        let mut s = self.shared.state();
+        match profile::load(&mut s.settings, &data) {
+            Ok(false) => return,
+            Ok(true) => {}
+            Err(e) => {
+                if let Some(host) = &s.host {
+                    host.log(
+                        LogLevel::Warning,
+                        format!("[Music Assistant] ignoring profile data: {e}"),
+                    );
+                }
+                return;
+            }
+        }
+        if let Some(host) = &s.host
+            && let Err(e) = host.save_settings(&s.settings)
+        {
+            host.log(
+                LogLevel::Warning,
+                format!("[Music Assistant] saving settings: {e}"),
+            );
+        }
+        s.ui(&Update::value(
+            "brightness",
+            i64::from(s.settings.brightness),
+        ));
+        s.ui(&Update::value("gradient", s.settings.gradient));
+        s.refresh_players();
+        s.refresh_targets();
+        s.apply(true);
     }
 }
 

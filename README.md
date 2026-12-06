@@ -47,6 +47,13 @@ Regenerate with `pwsh tools/screenshots.ps1` after a release build. It runs a se
 - Settings in OpenRGB's `OpenRGB.json` under `MusicAssistantPlugin` (the token in plain text, like
   other plugin settings; use a dedicated token).
 
+## Profiles
+
+Tick the plugin under "Include In Profile" when saving an OpenRGB profile to store the followed
+player, the devices to paint, brightness and the gradient switch with it. Loading the profile
+applies them, repaints and keeps them as the current settings. The server URL and token are never
+written into a profile; profiles saved without the plugin leave its settings alone.
+
 ## Install
 
 One line, from the latest release (Windows x64 builds only so far; on other systems the script
