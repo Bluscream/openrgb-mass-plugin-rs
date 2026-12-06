@@ -12,6 +12,9 @@ from [openrgb-plugin-template-rs](https://github.com/Bluscream/openrgb-plugin-te
 
 ![The Music Assistant tab in OpenRGB](docs/tab.png)
 
+> [!NOTE]
+> This project was written largely by AI coding agents (Anthropic's Claude) under the maintainer's direction and review. It is tested (see the test sections), but expect rough edges; issues and reports are welcome.
+
 ## Features
 
 - Connects to Music Assistant's WebSocket API with a long-lived token; live `player_updated`
