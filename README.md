@@ -15,10 +15,7 @@ from [openrgb-plugin-template-rs](https://github.com/Bluscream/openrgb-plugin-te
 <details><summary><b>Click to show the screenshots</b></summary>
 
 <table>
-<tr><th colspan="2">Plugin tab</th></tr>
-<tr><td><img src="docs/screenshots/tab-music-assistant.png" alt="Music Assistant tab, connected to a mock server with made-up players" width="400"><br>Music Assistant tab, connected to a mock server with made-up players</td></tr>
-<tr><th colspan="2">OpenRGB</th></tr>
-<tr><td><img src="docs/screenshots/plugin-list.png" alt="The plugin's entry in Settings > Plugins" width="400"><br>The plugin's entry in Settings > Plugins</td></tr>
+<tr><td width="50%" valign="top"><sub>Plugin tab</sub><br><b>Music Assistant tab, connected to a mock server with made-up players</b><br><a href="docs/screenshots/tab-music-assistant.png"><img src="docs/screenshots/tab-music-assistant.png" alt="Music Assistant tab, connected to a mock server with made-up players" width="100%"></a></td><td width="50%" valign="top"><sub>OpenRGB</sub><br><b>The plugin's entry in Settings > Plugins</b><br><a href="docs/screenshots/plugin-list.png"><img src="docs/screenshots/plugin-list.png" alt="The plugin's entry in Settings > Plugins" width="100%"></a></td></tr>
 </table>
 
 Regenerate with `pwsh tools/screenshots.ps1` after a release build. It runs a separate OpenRGB with a throwaway configuration and placeholder data (`tools/screenshots/`), so nothing personal shows up.
