@@ -120,68 +120,46 @@ fn table(title: &str, id: &str, columns: &[&str], rows: Vec<Row>, extra: Vec<Ite
     }
 }
 
-/// Pane sizes to start with: the saved ones when complete (kept above the minimums), else
-/// none, so Qt sizes the panes from their contents.
-fn pane_sizes(saved: &[u32], min: [u32; 2]) -> Vec<u32> {
-    if saved.len() == min.len() && saved.iter().all(|s| *s > 0) {
-        saved.iter().zip(min).map(|(s, m)| (*s).max(m)).collect()
-    } else {
-        Vec::new()
-    }
-}
-
 /// The pane sizes a splitter's `resized` event reports, if there is one per pane.
 pub fn resized(event: &Event) -> Option<Vec<u32>> {
-    let sizes: Vec<u32> = event
-        .value
-        .as_ref()?
-        .as_array()?
-        .iter()
-        .filter_map(|v| v.as_u64().and_then(|s| u32::try_from(s).ok()))
-        .collect();
-    (sizes.len() == 2).then_some(sizes)
+    event.resized(&event.id, 2)
 }
 
 pub fn build(s: &Settings, players: &[Player], controllers: &[Controller]) -> Form {
     // Settings on the left, the two tables stacked on the right; both handles drag, and the
     // sizes they rest at are kept in the settings.
+    let tables = Split::panes(
+        ROWS,
+        table(
+            "Player to follow",
+            PLAYERS,
+            &["Follow", "Player", "State", "Now playing"],
+            player_rows(s, players),
+            Vec::new(),
+        ),
+        table(
+            "OpenRGB devices to paint",
+            TARGETS,
+            &["Paint", "Device", "Type", "LEDs"],
+            target_rows(s, controllers),
+            vec![Item::Button {
+                id: "refresh".into(),
+                label: "Refresh device list".into(),
+            }],
+        ),
+        true,
+        &s.tab_rows,
+        MIN_ROWS,
+    );
     Form {
-        items: vec![Item::Split(Split {
-            id: COLUMNS.into(),
-            sizes: pane_sizes(&s.tab_columns, MIN_COLUMNS),
-            min_sizes: MIN_COLUMNS.to_vec(),
-            vertical: false,
-            stretch: true,
-            items: vec![
-                connection(s),
-                Item::Split(Split {
-                    id: ROWS.into(),
-                    sizes: pane_sizes(&s.tab_rows, MIN_ROWS),
-                    min_sizes: MIN_ROWS.to_vec(),
-                    vertical: true,
-                    stretch: true,
-                    items: vec![
-                        table(
-                            "Player to follow",
-                            PLAYERS,
-                            &["Follow", "Player", "State", "Now playing"],
-                            player_rows(s, players),
-                            Vec::new(),
-                        ),
-                        table(
-                            "OpenRGB devices to paint",
-                            TARGETS,
-                            &["Paint", "Device", "Type", "LEDs"],
-                            target_rows(s, controllers),
-                            vec![Item::Button {
-                                id: "refresh".into(),
-                                label: "Refresh device list".into(),
-                            }],
-                        ),
-                    ],
-                }),
-            ],
-        })],
+        items: vec![Item::Split(Split::panes(
+            COLUMNS,
+            connection(s),
+            Item::Split(tables),
+            false,
+            &s.tab_columns,
+            MIN_COLUMNS,
+        ))],
     }
 }
 
