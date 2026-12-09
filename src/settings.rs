@@ -17,6 +17,11 @@ pub struct Settings {
     pub gradient: bool,
     /// `Controller::stable_key()` of the OpenRGB devices to paint.
     pub targets: BTreeSet<String>,
+    /// Tab layout: widths of the settings column and the tables, as last dragged; empty until
+    /// the handle is first moved.
+    pub tab_columns: Vec<u32>,
+    /// Tab layout: heights of the player and device tables, as last dragged.
+    pub tab_rows: Vec<u32>,
 }
 
 impl Default for Settings {
@@ -28,6 +33,8 @@ impl Default for Settings {
             brightness: 100,
             gradient: true,
             targets: BTreeSet::new(),
+            tab_columns: Vec::new(),
+            tab_rows: Vec::new(),
         }
     }
 }
@@ -61,6 +68,19 @@ impl Settings {
         if let Some(v) = event.check("gradient") {
             self.gradient = v;
         }
+    }
+
+    /// Stores where a tab splitter came to rest; false when the event is not a complete one.
+    pub fn apply_layout(&mut self, event: &Event) -> bool {
+        let Some(sizes) = crate::form::resized(event) else {
+            return false;
+        };
+        match event.id.as_str() {
+            crate::form::COLUMNS => self.tab_columns = sizes,
+            crate::form::ROWS => self.tab_rows = sizes,
+            _ => return false,
+        }
+        true
     }
 
     /// Toggles a target device or the followed player from a table event.
@@ -106,6 +126,22 @@ mod tests {
         assert!(s.targets.contains("kb"));
         s.apply_toggle(crate::form::TARGETS, "kb", false);
         assert!(s.targets.is_empty());
+    }
+
+    #[test]
+    fn layout_is_kept_from_complete_resize_events() {
+        let resized = |id: &str, value: &str| -> Event {
+            serde_json::from_str(&format!(
+                r#"{{"id":"{id}","event":"resized","value":{value},"values":{{}}}}"#
+            ))
+            .unwrap()
+        };
+        let mut s = Settings::default();
+        assert!(s.apply_layout(&resized(crate::form::COLUMNS, "[380,900]")));
+        assert!(s.apply_layout(&resized(crate::form::ROWS, "[200,450]")));
+        assert!(!s.apply_layout(&resized(crate::form::ROWS, "[200]")));
+        assert_eq!(s.tab_columns, [380, 900]);
+        assert_eq!(s.tab_rows, [200, 450]);
     }
 
     #[test]

@@ -63,6 +63,7 @@ mod tests {
             brightness: 40,
             gradient: false,
             targets: ["kb".to_owned(), "mouse".to_owned()].into(),
+            ..Settings::default()
         }
     }
 

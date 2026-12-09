@@ -282,6 +282,20 @@ impl Plugin for MassPlugin {
     }
 
     fn on_ui_event(&self, event: Event) {
+        if event.event == "resized" {
+            // A dragged splitter came to rest: only saved, nothing to repaint or reconnect.
+            let mut s = self.shared.state();
+            if s.settings.apply_layout(&event)
+                && let Some(host) = &s.host
+                && let Err(e) = host.save_settings(&s.settings)
+            {
+                host.log(
+                    LogLevel::Warning,
+                    format!("[Music Assistant] saving settings: {e}"),
+                );
+            }
+            return;
+        }
         let reconnect = {
             let mut s = self.shared.state();
             s.settings.apply_inputs(&event);
